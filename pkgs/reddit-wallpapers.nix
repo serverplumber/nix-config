@@ -22,11 +22,11 @@
   # hosts yield nothing rather than break.
   # Feed page size. 100 is reddit's hard maximum for a single listing request.
   limit ? 100,
-  # Most feed requests one run may make, head and tail together. Rejected
-  # images make the tail walk further to reach `count`, and reddit hands out
-  # 429s readily, so a subreddit of mostly phone wallpapers must not turn into
-  # ten requests in a row.
-  maxPages ? 5,
+  # Seconds between feed requests. reddit's anonymous limit is on the order
+  # of ten requests a minute; spacing them keeps a long walk under it rather
+  # than leaning on the retries in fetch_page to recover. Nothing waits on
+  # this unit, so a slow run costs nothing.
+  pageDelay ? 15,
   # What fits the monitors here: 3840x2400 (16:10) and 3840x2160 (16:9).
   # Aspect is width/height x100, so 160 and 178 for those two. The range is
   # wider than the pair because noctalia crops to fill anyway; its job is to
@@ -121,18 +121,22 @@ writeShellApplication {
     # the id to page past, or empty for the top of the listing.
     #
     # reddit answers a bare or spoofed-browser User-Agent with 429 fairly
-    # readily. A descriptive one is what its API docs ask for, and the unit's
-    # Restart=on-failure covers the 429s that happen anyway.
+    # readily. A descriptive one is what its API docs ask for, and the 429s
+    # that happen anyway are waited out here rather than failing the unit:
+    # Restart=on-failure's 30 seconds is shorter than reddit's window, so
+    # every restart was refused too and the run never reached the cap.
+    # curl counts 429 as transient for --retry and honours Retry-After when
+    # reddit sends one; there is no --retry-delay, which would override it.
     fetch_page() {
       local url="https://www.reddit.com/r/$REDDIT_SUBREDDIT/new.rss?limit=${toString limit}"
       if [ -n "$1" ]; then
         url="$url&after=t3_$1"
       fi
       # Explicit return: this runs inside $(...), where errexit does not
-      # reach, and a 429 read as an empty page would end the run as a success
-      # instead of letting Restart=on-failure retry it.
+      # reach, and a failure read as an empty page would end the run as a
+      # success instead of letting Restart=on-failure retry it.
       local feed
-      feed=$(curl -fsSL -A "$agent" "$url") || return
+      feed=$(curl -fsSL -A "$agent" --retry 10 --retry-max-time 3600 "$url") || return
       # The image link only exists inside the entry's escaped HTML, so a
       # regex is unavoidable for that layer. normalize-space keeps each entry
       # on one line and turns tabs into spaces, which makes tab a safe field
@@ -152,6 +156,15 @@ writeShellApplication {
             img=$(grep -oE 'https://i\.redd\.it/[A-Za-z0-9_-]+\.(jpe?g|png|webp)' <<< "$content" | head -n1 || true)
             echo "''${BASH_REMATCH[1]} ''${img:--} $title"
           done
+    }
+
+    # fetch_page into $out, spaced from the previous request. Not inside
+    # fetch_page itself, which runs in a subshell and so cannot count.
+    next_page() {
+      if (( pages++ )); then
+        sleep ${toString pageDelay}
+      fi
+      out=$(fetch_page "$1")
     }
 
     # Download one post's image and keep it only if it fits the monitors.
@@ -192,9 +205,8 @@ writeShellApplication {
       new=()
       after=""
       reached=0
-      while (( pages < ${toString maxPages} && ! reached )); do
-        out=$(fetch_page "$after")
-        pages=$((pages + 1))
+      while (( ! reached )); do
+        next_page "$after"
         [ -n "$out" ] || break
         while read -r id url title; do
           if (( 36#$id <= 36#$high )); then
@@ -206,9 +218,6 @@ writeShellApplication {
         after=''${out##*$'\n'}
         after=''${after%% *}
       done
-      # If the page budget ran out before reaching the mark, the posts between
-      # the deepest page read and the mark are skipped for good. Only a
-      # subreddit posting hundreds a day gets here.
       for ((i = ''${#new[@]} - 1; i >= 0 && fetched < ${toString count}; i--)); do
         read -r id url title <<< "''${new[i]}"
         if take "$id" "$url" "$title"; then
@@ -223,9 +232,8 @@ writeShellApplication {
     # listing stops about 1000 posts back, after which only the head feeds
     # the pool.
     after=$low
-    while (( fetched < ${toString count} && pages < ${toString maxPages} )); do
-      out=$(fetch_page "$after")
-      pages=$((pages + 1))
+    while (( fetched < ${toString count} )); do
+      next_page "$after"
       [ -n "$out" ] || break
       while read -r id url title; do
         (( fetched < ${toString count} )) || break

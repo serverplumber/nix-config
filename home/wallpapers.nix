@@ -22,12 +22,11 @@ let
   # so the unit shape is written once. What differs is only the name, the
   # description and the binary.
   #
-  # Restart=on-failure is load-bearing for both, for different reasons: it
-  # stands in for network-online.target (a system-manager unit, not reliably
-  # visible to the user session that would need to gate on it), and it is also
-  # what absorbs reddit's 429s, which it hands out readily even to a polite
-  # User-Agent. Five tries over five minutes covers a laptop that logged in
-  # before the wifi associated.
+  # Restart=on-failure is load-bearing for both: it stands in for
+  # network-online.target (a system-manager unit, not reliably visible to the
+  # user session that would need to gate on it). Five tries over five minutes
+  # covers a laptop that logged in before the wifi associated. reddit's 429s
+  # are not its job; pkgs/reddit-wallpapers.nix waits those out itself.
   refreshService = description: program: {
     Unit = {
       Description = description;
