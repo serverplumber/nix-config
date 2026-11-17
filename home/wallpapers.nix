@@ -50,18 +50,26 @@ let
       # Skipped when ExecStart fails, which leaves the old links in place.
       ExecStartPost = pkgs.lib.getExe wallpaper-pool-link;
     };
-    Install.WantedBy = [ "default.target" ];
   };
 
-  # Midnight, and only if the machine is up: no Persistent=true, so a laptop
-  # that was asleep or off at 00:00 does not fire a catch-up run the moment it
-  # comes back — the login-time run from Install.WantedBy already covers that
-  # case, and firing both would just mean two refreshes in a minute.
+  # At login and at midnight, and only if the machine is up: no
+  # Persistent=true, so a laptop that was asleep or off at 00:00 does not fire
+  # a catch-up run the moment it comes back — the login-time run already
+  # covers that case, and firing both would just mean two refreshes in a
+  # minute.
   #
-  # The jitter is per-unit and keeps the two sources off the same instant.
+  # The login run is OnStartupSec rather than the service being WantedBy
+  # default.target: home-manager's sd-switch starts every inactive unit wanted
+  # by an active target on each switch, and a oneshot is inactive between
+  # runs, so switch would block on a network fetch. A timer is already active,
+  # so switch leaves it alone.
+  #
+  # The jitter is per-unit, applies to both triggers, and keeps the two
+  # sources off the same instant.
   refreshTimer = description: {
     Unit.Description = description;
     Timer = {
+      OnStartupSec = 0;
       OnCalendar = "*-*-* 00:00:00";
       RandomizedDelaySec = "5m";
     };
