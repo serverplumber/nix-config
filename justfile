@@ -10,25 +10,19 @@ host            := "laptop"
 user            := "stablefly"
 project_root    := justfile_directory()
 
-nix_flags := "--extra-experimental-features nix-command --extra-experimental-features flakes"
-
 _default:
     @just --list
 
-# === Passthrough =============================================================
+# === Lookup ==================================================================
 
-# Run any nix command with flakes already enabled: `just nix search nixpkgs fd`
-nix +args:
-    nix {{nix_flags}} {{args}}
-
-# Does this attribute exist? `just have kdePackages.dolphin yazi whisperx`
+# Does this attribute exist in the locked nixpkgs? `just have kdePackages.dolphin yazi whisperx`
 have +attrs:
     #!/usr/bin/env bash
     set -eo pipefail
     list=$(printf '"%s" ' {{attrs}})
-    just nix eval --impure --raw --expr "
+    nix eval --impure --raw --expr "
       let
-        f = builtins.getFlake \"github:NixOS/nixpkgs/nixos-unstable\";
+        f = (builtins.getFlake \"git+file://{{project_root}}\").inputs.nixpkgs;
         pkgs = import f { system = \"x86_64-linux\"; config.allowUnfree = true; };
         lib = f.lib;
         check = n:
@@ -39,7 +33,7 @@ have +attrs:
           in (if r.success then r.value else \"THROWS  \") + \"  \" + n;
       in lib.concatStringsSep \"\n\" (map check [ ${list} ])
     "
-    @echo
+    echo
 
 # === Check & format ==========================================================
 
@@ -56,15 +50,15 @@ parse:
 
 # Format all .nix files in place
 fmt:
-    nix {{nix_flags}} run nixpkgs#nixfmt -- $(cd {{project_root}} && find . -name '*.nix')
+    nix run nixpkgs#nixfmt -- $(cd {{project_root}} && find . -name '*.nix')
 
 # Fail if anything is unformatted (CI-shaped)
 fmt-check:
-    nix {{nix_flags}} run nixpkgs#nixfmt -- --check $(cd {{project_root}} && find . -name '*.nix')
+    nix run nixpkgs#nixfmt -- --check $(cd {{project_root}} && find . -name '*.nix')
 
 # Full flake evaluation. NEEDS git-tracked files and a real hardware-configuration.nix.
 check:
-    nix {{nix_flags}} flake check
+    nix flake check
 
 # parse + fmt-check, the two that work before the ISO exists
 verify: parse fmt-check
@@ -73,11 +67,11 @@ verify: parse fmt-check
 
 # Build the full system closure without applying it
 build:
-    nix {{nix_flags}} build .#nixosConfigurations.{{host}}.config.system.build.toplevel
+    nix build .#nixosConfigurations.{{host}}.config.system.build.toplevel
 
 # Build a bootable VM of the desktop — no real disks, no hardware file
 vm:
-    nix {{nix_flags}} build .#nixosConfigurations.{{host}}-vm.config.system.build.vm
+    nix build .#nixosConfigurations.{{host}}-vm.config.system.build.vm
     @echo "built. run it with: just run-vm"
 
 # Actually boot the VM built by `just vm`. The disk image persists between
@@ -96,12 +90,12 @@ vm-reset:
 
 # Build the live installer ISO carrying this flake
 iso:
-    nix {{nix_flags}} build .#nixosConfigurations.installer.config.system.build.isoImage
+    nix build .#nixosConfigurations.installer.config.system.build.isoImage
     @echo "ISO at: ./result/iso/"
 
 # Build the standalone home-manager profile (works on any nix machine)
 home:
-    nix {{nix_flags}} build .#homeConfigurations.{{user}}.activationPackage
+    nix build .#homeConfigurations.{{user}}.activationPackage
 
 # === Apply — bare metal only =================================================
 
@@ -124,7 +118,7 @@ diff:
         exit 0
     fi
     echo "building {{host}} to compare..."
-    new=$(nix {{nix_flags}} build --no-link --print-out-paths \
+    new=$(nix build --no-link --print-out-paths \
             {{project_root}}#nixosConfigurations.{{host}}.config.system.build.toplevel)
     echo
     if command -v nvd >/dev/null 2>&1; then
@@ -205,20 +199,20 @@ needs-reboot:
 
 # Show every output this flake exposes
 show:
-    nix {{nix_flags}} flake show
+    nix flake show
 
 # Resolve inputs / write flake.lock
 lock:
-    nix {{nix_flags}} flake lock
+    nix flake lock
 
 # Bump every input, then say which apply path the result needs
 update: && diff
-    nix {{nix_flags}} flake update
+    nix flake update
 
 # Enter this flake's devShell (nixfmt, nix-tree, just)
 shell:
-    nix {{nix_flags}} develop
+    nix develop
 
 # Garbage collect the store
 gc:
-    nix {{nix_flags}} store gc
+    nix store gc
