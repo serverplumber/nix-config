@@ -95,6 +95,9 @@ in
       dysk
       tealdeer
 
+      ### network
+      rdap # openrdap; RDAP replaced port-43 whois for gTLDs
+
       # Also what lets `mpv <url>` play a stream directly — mpv shells out to
       # yt-dlp when handed a URL, so both must be on the same PATH.
       yt-dlp
