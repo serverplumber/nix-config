@@ -1,7 +1,6 @@
 { config, pkgs, ... }:
 let
   wallhaven-wallpapers = pkgs.callPackage ../pkgs/wallhaven-wallpapers.nix { };
-  reddit-wallpapers = pkgs.callPackage ../pkgs/reddit-wallpapers.nix { };
 
   # noctalia isn't a nixpkgs attribute — it comes from the flake input's home
   # module — so the binary is passed in explicitly, the same way
@@ -27,6 +26,8 @@ let
   # user session that would need to gate on it). Five tries over five minutes
   # covers a laptop that logged in before the wifi associated. reddit's 429s
   # are not its job; pkgs/reddit-wallpapers.nix waits those out itself.
+  # Exit 69 is the script saying no retry can help (a 4xx such as a gone
+  # subreddit), so it fails once instead of five times.
   refreshService = description: program: {
     Unit = {
       Description = description;
@@ -38,6 +39,7 @@ let
       ExecStart = program;
       Restart = "on-failure";
       RestartSec = 30;
+      RestartPreventExitStatus = 69;
       # WALLHAVEN_API_KEY and REDDIT_SUBREDDIT; see each package. `-` means
       # "skip silently if absent".
       EnvironmentFile = "-%h/.config/wallpaper-pool/env";
@@ -97,14 +99,14 @@ in
     wallhaven-wallpapers = refreshService "Refresh the wallhaven toplist wallpaper pool" (
       pkgs.lib.getExe wallhaven-wallpapers
     );
-    reddit-wallpapers = refreshService "Refresh the reddit wallpaper pool" (
-      pkgs.lib.getExe reddit-wallpapers
-    );
+    # Off: reddit 404s its anonymous RSS feeds now, the last unauthenticated
+    # route pkgs/reddit-wallpapers.nix had. The reddit_* images already
+    # pooled stay — wallpaper-pool-link keeps linking them and the wallhaven
+    # cap never touches them.
   };
 
   systemd.user.timers = {
     wallhaven-wallpapers = refreshTimer "Nightly wallhaven wallpaper pool refresh";
-    reddit-wallpapers = refreshTimer "Nightly reddit wallpaper pool refresh";
   };
 
   # ***

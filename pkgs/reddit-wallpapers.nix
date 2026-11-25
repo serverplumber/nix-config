@@ -135,8 +135,24 @@ writeShellApplication {
       # Explicit return: this runs inside $(...), where errexit does not
       # reach, and a failure read as an empty page would end the run as a
       # success instead of letting Restart=on-failure retry it.
-      local feed
-      feed=$(curl -fsSL -A "$agent" --retry 10 --retry-max-time 3600 "$url") || return
+      #
+      # Any other 4xx is permanent — a 404 is a banned, private or misspelt
+      # subreddit — and comes back the same however often it is asked, so it
+      # exits 69 (EX_UNAVAILABLE), which home/wallpapers.nix tells systemd not
+      # to restart on. The exit ends the whole script, not just this
+      # subshell: the caller's assignment fails with its status under errexit.
+      # 408, 429, 5xx and 000 (no response: wifi not up yet) stay retryable.
+      local feed code rc=0
+      feed=$(curl -fsSL -A "$agent" --retry 10 --retry-max-time 3600 -w '\n%{http_code}' "$url") || rc=$?
+      code=''${feed##*$'\n'}
+      feed=''${feed%$'\n'*}
+      if (( rc )); then
+        if [[ $code == 4?? && $code != 408 && $code != 429 ]]; then
+          echo "r/$REDDIT_SUBREDDIT feed answered $code; permanent, not retrying" >&2
+          exit 69
+        fi
+        return "$rc"
+      fi
       # The image link only exists inside the entry's escaped HTML, so a
       # regex is unavoidable for that layer. normalize-space keeps each entry
       # on one line and turns tabs into spaces, which makes tab a safe field
