@@ -15,6 +15,7 @@
     ../../modules/noctalia.nix
     ../../modules/audio.nix
     ../../modules/hardware-keys.nix
+    ../../modules/security-keys.nix
     ../../modules/nvidia.nix
     ../../modules/obs.nix
     ../../modules/containers.nix
