@@ -109,8 +109,50 @@ in
           auto-format = true;
           language-servers = [ "rumdl" ];
         }
+        # The same nixfmt the Claude hook runs. nil is dropped from the
+        # default list rather than installed: nixd covers it.
+        {
+          name = "nix";
+          language-servers = [ "nixd" ];
+          formatter.command = "${pkgs.nixfmt}/bin/nixfmt";
+          auto-format = true;
+        }
+        # ruff's server formats. The default server list stays, so a
+        # project's own type checker is still picked up through direnv.
+        {
+          name = "python";
+          auto-format = true;
+        }
+        # Single servers: drops tombi, and the ansible server for yaml.
+        {
+          name = "toml";
+          language-servers = [ "taplo" ];
+          auto-format = true;
+        }
+        {
+          name = "yaml";
+          language-servers = [ "yaml-language-server" ];
+          auto-format = true;
+        }
+        {
+          name = "json";
+          auto-format = true;
+        }
+        {
+          name = "just";
+          auto-format = true;
+        }
       ];
     };
+
+    # On Helix's own PATH, so its built-in server definitions find them.
+    # Go is absent on purpose: it comes from each project's devShell.
+    extraPackages = with pkgs; [
+      taplo
+      yaml-language-server
+      vscode-langservers-extracted
+      just-lsp
+    ];
   };
 
   # rumdl's google preset (`rumdl init --preset google`), reflowed to 75
