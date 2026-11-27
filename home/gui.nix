@@ -464,6 +464,12 @@ let
       # (user/home lookup) and then SIGABRTs outright instead of falling
       # back gracefully — measured 2026-08-17 via strace.
       "/etc/passwd"
+
+      # CUPS client config, as okular's. client.conf is empty today, so
+      # printing works without it — but anything later set through
+      # services.printing.clientConf would silently not reach LO. Its
+      # files link straight into the store, so one hop is enough.
+      "/etc/cups"
     ];
   };
 
