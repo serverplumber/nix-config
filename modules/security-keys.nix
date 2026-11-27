@@ -80,5 +80,21 @@
       # enableSshSupport stays off: ssh goes through sk keys and the agent
       # home/cli.nix already starts.
     };
+
+    # A verify-required sk key held in the agent — which every forwarded key
+    # is — has its PIN asked by ssh-agent itself, through SSH_ASKPASS; with
+    # none set the signature just fails. Scoped to the agent by shadowing the
+    # command fish-ssh-agent (home/cli.nix) runs, rather than
+    # programs.ssh.enableAskPassword: a session-wide SSH_ASKPASS is also read
+    # by git, which then prefers a GUI popup over the terminal for every
+    # credential prompt. lxqt's askpass rather than Plasma's ksshaskpass,
+    # which offers to save what's typed in KWallet — here, the PIN.
+    #
+    # The agent keeps the environment of the shell that started it, so this
+    # only takes once a fresh agent starts from a graphical terminal; one
+    # started from a TTY has no WAYLAND_DISPLAY and never prompts.
+    programs.fish.functions.ssh-agent = ''
+      SSH_ASKPASS=${pkgs.lxqt.lxqt-openssh-askpass}/bin/lxqt-openssh-askpass command ssh-agent $argv
+    '';
   };
 }

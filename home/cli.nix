@@ -43,7 +43,8 @@ in
 
   # Was fisher-managed (jorgebucaran/fisher + danhper/fish-ssh-agent) under
   # Bluefin — reimplemented declaratively here so it survives a rebuild.
-  # No upstream releases/tags, so pinned to a commit.
+  # No upstream releases/tags, so pinned to a commit. The `ssh-agent` it runs
+  # is shadowed by a fish function in modules/security-keys.nix (SSH_ASKPASS).
   programs.fish.plugins = [
     {
       name = "fish-ssh-agent";
