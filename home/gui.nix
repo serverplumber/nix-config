@@ -72,6 +72,7 @@ let
       # then produces dangling symlinks and buildEnv refuses the collision.
       # LibreOffice is the one such package here; see its entry below.
       mode ? "env",
+      path ? [ ],
     }:
     let
       pak = (
@@ -98,6 +99,9 @@ let
 
               bubblewrap = {
                 inherit network;
+                env = pkgs.lib.optionalAttrs (path != [ ]) {
+                  PATH = sloth.concat' "${pkgs.lib.makeBinPath path}:" (sloth.env "PATH");
+                };
                 sockets = {
                   wayland = true;
                   pipewire = true;
@@ -261,6 +265,7 @@ let
     package = pkgs.kdePackages.okular;
     appId = "org.kde.okular";
     network = false;
+    path = [ pkgs.cups ];
     rw = sloth: [
       (sloth.concat' sloth.homeDir "/Documents")
       (sloth.concat' sloth.homeDir "/Downloads")
@@ -306,8 +311,10 @@ let
       # Printing. CUPS is reached over this unix socket, which the sandbox
       # otherwise cuts — the symptom is an empty printer list rather than an
       # error. Qt/KDE talks to CUPS directly, so the portal dbus policy above
-      # does not cover it.
-      "/run/cups/cups.sock"
+      # does not cover it. /var/run, not /run, on purpose: libcups dials
+      # /var/run/cups/cups.sock, and the sandbox has no /var -> /run symlink,
+      # so a bind at the canonical /run path is never found.
+      "/var/run/cups/cups.sock"
     ];
     ro = sloth: [
       # PDFs living beside source. READ-ONLY on purpose: Okular never needs to
@@ -439,6 +446,10 @@ let
       # either — it fails immediately with "ERROR: no valid pipe path
       # found" before ever drawing a window. Measured 2026-08-17.
       (sloth.concat' sloth.homeDir "/.config/libreoffice")
+
+      # Printing — VCL links libcups directly; same socket, same /var/run
+      # reason as okular's.
+      "/var/run/cups/cups.sock"
     ];
     ro = _: [
       # VCL throws a fatal WrappedTargetRuntimeException at startup without
