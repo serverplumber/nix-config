@@ -7,8 +7,7 @@
     ../../modules/workstation.nix
     ../../modules/desktop.nix
     ../../modules/mime.nix
-    ../../modules/brave.nix
-    ../../modules/firefox.nix
+    ../../home/nixos-level/browser-profiles.nix
     ../../modules/niri.nix
     ../../modules/hyprland.nix
     ../../modules/plasma.nix

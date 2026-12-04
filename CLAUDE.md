@@ -91,6 +91,12 @@ this machine migrated from.
   rather than guessing.
 - `home/` — home-manager config for the `stablefly` user, imported both
   under the NixOS config and standalone (`homeConfigurations.stablefly`).
+  The exception is `home/nixos-level/`: user-facing taste that can only be
+  set system-wide (browser policies live in `/etc`), so these are NixOS
+  modules, imported from `hosts/laptop/default.nix` and absent from the
+  standalone home config. `browser-profiles.nix` there holds every
+  browser's policies, extensions and private launchers; which browsers are
+  installed stays in `home/gui.nix`.
 - Desktop choice happens at the greeter, not in config: niri, Hyprland and
   Plasma are all installed; `modules/desktop.nix` owns the SDDM
   greeter/session wiring; noctalia is the shared shell (bar/launcher/
@@ -103,8 +109,7 @@ this machine migrated from.
 - nixpkgs is the only package source: no flatpak, homebrew, or AppImages.
   Five apps are sandboxed via `nixpak` (listed in `home/gui.nix`);
   browsers and hardware-facing apps deliberately aren't.
-- `pkgs/` holds locally-packaged derivations not in nixpkgs (currently
-  `ant-cli.nix`).
+- `pkgs/` holds locally-packaged derivations not in nixpkgs.
 - uid/gid for `stablefly` (1000) and the subuid/subgid ranges
   (524288:65536) are pinned rather than auto-allocated, because `/home` and
   the rootless podman store are pre-existing data from Bluefin that must
