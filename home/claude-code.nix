@@ -321,6 +321,22 @@ in
   programs.claude-code = {
     enable = true;
 
+    # Pinned to the Claude Code that Claude Desktop (pkgs/claude-desktop.nix)
+    # downloads for itself, since both read this same ~/.claude config. The
+    # app keeps it at ~/.config/Claude/claude-code/<version>/<checksum
+    # prefix>/; take the full checksum for linux-x64 from
+    #   https://downloads.claude.ai/claude-code-releases/<version>/manifest.zst.json
+    # nixpkgs' package reads only these fields of that manifest.
+    package = pkgs.claude-code.override {
+      manifest = {
+        version = "2.1.334";
+        platforms.linux-x64 = {
+          binary = "claude.zst";
+          checksum = "6e9a33ea03db155d11eeb65ce30ae18067247dc47115499cbc1c3fd769759b35";
+        };
+      };
+    };
+
     # MCP servers written declaratively. The module does NOT write
     # ~/.claude.json — that file is Claude Code's own mutable state (project
     # history, onboarding flags) and home-manager owning it would fight the
@@ -336,7 +352,7 @@ in
     #
     # Requires Claude Code >= 2.1.157 for persistent personal plugins;
     # below that the module falls back to wrapping the binary with
-    # --plugin-dir. nixpkgs is on 2.1.266.
+    # --plugin-dir. The version pinned above is well past it.
     mcpServers.github = {
       type = "stdio";
       command = "${github-mcp-server-gh-auth}/bin/github-mcp-server-gh-auth";

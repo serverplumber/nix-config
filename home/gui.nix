@@ -487,6 +487,11 @@ let
   };
 
   browseros-neo = pkgs.callPackage ../pkgs/browseros-neo.nix { };
+
+  # Electron, so the same Chromium scale bug as vivaldi above.
+  claude-desktop = pkgs.callPackage ../pkgs/claude-desktop.nix {
+    commandLineArgs = "--disable-features=WaylandFractionalScaleV1";
+  };
 in
 {
   home.packages = [
@@ -529,6 +534,10 @@ in
     ### Tier 3 — both want hardware a sandbox would take away
     prusa-slicer # USB to the printer, plus GPU for the 3D preview
     kdePackages.skanpage # needs SANE — see modules/scanning.nix
+
+    ### NOT sandboxed: its Claude Code sessions edit code and run commands
+    ### across $HOME — a cage would mean binding all of it, as with Dolphin.
+    claude-desktop # with the scale fix, defined above
 
     ### Password manager. NOT sandboxed: its browser extension reaches the
     ### desktop app over native messaging, which a sandbox cuts — and the
